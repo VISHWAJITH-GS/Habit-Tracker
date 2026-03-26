@@ -1,0 +1,867 @@
+# 🚀 AI-Driven Hobby Calendar — Development Team PRD
+
+## Version 1.1 | Ready for Engineering Kickoff
+
+---
+
+## Document Meta
+
+| Field | Detail |
+|:---|:---|
+| **Document Owner** | Product / App Owner |
+| **Status** | Draft → Pending Engineering Review |
+| **Last Updated** | January 2025 |
+| **Target Audience** | Mobile Developers, Backend Engineers, AI/NLP Engineer, UI/UX Designer |
+| **Platform** | Android (Phase 1), iOS (Phase 2) |
+| **IDE / Tooling** | Referenced elsewhere — not in scope of this PRD |
+
+> **How to read this doc:** Start with "Why" (Sections 1–2), understand "What" (Sections 3–6), then validate "Feasibility" (Sections 7–9). Each feature has an **Acceptance Criteria** checklist — if all boxes are ticked, the feature is shippable.
+
+---
+
+## 1. Problem Statement
+
+### The Real-World Problem
+
+Most people **intend** to practice their hobbies — painting, guitar, reading, running — but daily life causes them to **forget, postpone, or lose track**. Existing solutions have a critical friction gap:
+
+```
+CURRENT FLOW (Traditional Apps):
+User thinks of task → Opens app → Taps "New Task" → Picks date
+→ Picks time → Sets duration → Sets category → Saves
+
+PROBLEM:
+1. Too many steps between "intention" and "capture"
+2. Notifications are passive — easy to swipe away
+3. No feedback loop — user doesn't see progress
+4. No intelligence — app doesn't learn or adapt
+```
+
+```
+OUR FLOW (AI-Driven):
+User thinks of task → Types or speaks one sentence → AI parses it
+→ It appears on calendar → Proactive nudges drive completion
+
+THE GAP WE'RE FILLING:
+Zero-friction capture → Intelligent scheduling → Persistent nudges
+```
+
+### Target Users
+
+| Persona | Description | Core Need |
+|:---|:---|:---|
+| **The Busy Professional** | Has a full-time job but wants to maintain hobbies | Quick capture, evening/weekend scheduling |
+| **The Student** | Juggling academics and personal interests | Conflict avoidance with class schedule |
+| **The Aspiring Creative** | Wants to build skills in art, music, writing | Streak tracking, visual progress |
+| **The Habit Builder** | Trying to build consistent routines | Recurrence, gamification, streaks |
+
+> **Primary Persona (for MVP):** The Busy Professional — someone with limited free time who needs the app to do the heavy lifting of planning.
+
+---
+
+## 2. Product Vision & Success Criteria
+
+### Vision Statement
+
+> *"Make it as easy to plan a hobby as it is to think of one."*
+
+### How We'll Know It's Working (KPIs)
+
+| Metric | Target (3 months post-MVP) | How We Measure |
+|:---|:---|:---|
+| **Task Capture Time** | < 10 seconds from intent to calendar | App analytics, timed user tests |
+| **Notification Action Rate** | > 40% of nudges result in "Done" click | Notification interaction logs |
+| **Weekly Active Usage** | User opens app ≥ 5 days/week | Analytics |
+| **30-Day Retention** | > 35% | Cohort analysis |
+| **Hobby Completion Rate** | > 60% of scheduled tasks marked "Done" | Task status data |
+| **Time-to-First-Task** | < 2 minutes from install | Onboarding funnel |
+
+---
+
+## 3. Architecture Overview
+
+### System-Level Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                          MOBILE CLIENT                              │
+│                                                                     │
+│  ┌───────────┐  ┌──────────────┐  ┌──────────────┐  ┌───────────┐ │
+│  │ Calendar   │  │ Task Detail  │  │ AI Agent     │  │ Settings  │ │
+│  │ Views      │  │ & Status     │  │ Chat/Input   │  │ & Config  │ │
+│  └─────┬─────┘  └──────┬───────┘  └──────┬───────┘  └─────┬─────┘ │
+│        │               │                 │                 │       │
+│  ┌─────▼───────────────▼─────────────────▼─────────────────▼─────┐ │
+│  │                    STATE MANAGEMENT LAYER                     │ │
+│  │         (BLoC / Riverpod — unidirectional data flow)         │ │
+│  └─────┬─────────────────────────────────────────────────┬──────┘ │
+│        │                                                 │       │
+│  ┌─────▼──────────┐  ┌──────────────┐  ┌───────────────▼──────┐  │
+│  │ Local Storage  │  │ Notification │  │ Service Layer         │  │
+│  │ (SQLite/Hive)  │  │ Scheduler    │  │ (API + Sync Manager)  │  │
+│  └────────────────┘  └──────────────┘  └───────────────┬──────┘  │
+│                                                         │        │
+└─────────────────────────────────────────────────────────┼────────┘
+                                                          │
+                                          HTTPS / WebSocket
+                                                          │
+                                          ┌───────────────▼────────┐
+                                          │      BACKEND            │
+                                          │                         │
+                                          │  ┌───────────────────┐  │
+                                          │  │ API Gateway       │  │
+                                          │  │ (Auth + Routing)  │  │
+                                          │  └────────┬──────────┘  │
+                                          │           │             │
+                                          │  ┌────────▼──────────┐  │
+                                          │  │ AI Agent Service  │  │
+                                          │  │ (NLP + Scheduling)│  │
+                                          │  └────────┬──────────┘  │
+                                          │           │             │
+                                          │  ┌────────▼──────────┐  │
+                                          │  │ Database          │  │
+                                          │  │ (PostgreSQL)      │  │
+                                          │  └───────────────────┘  │
+                                          └────────────────────────┘
+```
+
+### Offline-First Requirement
+
+```
+CRITICAL CONSTRAINT:
+The app MUST function without internet for:
+  ✅ Viewing existing tasks on the calendar
+  ✅ Creating tasks via quick-add (manual entry)
+  ✅ Recording tasks as "Done"
+  ✅ Local notifications firing
+
+Internet is REQUIRED for:
+  🔑 AI Agent NLP parsing
+  🔑 Cloud sync / backup
+  🔑 External calendar sync
+  🔑 Voice-to-text processing (server-side)
+```
+
+---
+
+## 4. Feature Specifications
+
+---
+
+### 4.1 Module: AI Agent & Input Engine
+
+#### Feature 4.1.1 — Natural Language Task Capture
+
+> *The primary interaction model. One text box, infinite flexibility.*
+
+**User Story:**
+```
+As a user,
+I want to type or say what I want to do in plain English,
+So that I don't have to fill out multiple form fields to schedule a hobby.
+```
+
+**Example Inputs → Expected Parsed Output:**
+
+| User Input | Parsed Output |
+|:---|:---|
+| "Practice guitar for 45 mins tomorrow evening" | `{task:"Practice guitar", date:"tomorrow", time:"evening (~6PM)", duration:45min}` |
+| "Read every night before bed at 10pm" | `{task:"Read", recurrence:"daily", time:"10:00 PM", duration:est. 30min}` |
+| "Go for a run this Saturday morning, 30 minutes" | `{task:"Go for a run", date:"this Saturday", time:"morning (~7AM)", duration:30min}` |
+| "Start learning Spanish, 3x a week, 20 mins each" | `{task:"Learn Spanish", recurrence:{type:"weekly", count:3}, duration:20min}` |
+
+**Acceptance Criteria:**
+```
+□ Agent parses task name, date/time, duration, and recurrence from free text
+□ Agent asks ONE clarifying question if info is ambiguous (not a barrage)
+□ Parsed task appears in a "confirmation card" before being saved
+□ User can edit any field on the confirmation card before accepting
+□ Agent handles relative dates ("tomorrow", "next Monday", "in 3 days")
+□ Agent handles vague time ("evening" → defaults to 6 PM, "morning" → 8 AM)
+□ If parsing fails, agent says: "I couldn't understand that — try something like
+  'Practice piano for 30 minutes at 5pm on Tuesday'"
+```
+
+**API Contract (Internal):**
+```json
+// POST /api/v1/agent/parse
+// Request:
+{
+  "user_id": "uuid",
+  "input_text": "I need to practice guitar for 45 mins tomorrow evening",
+  "context_date": "2025-01-14",
+  "user_timezone": "Asia/Kolkata"
+}
+
+// Response:
+{
+  "confidence": 0.92,
+  "parsed_task": {
+    "title": "Practice Guitar",
+    "category_suggestion": "Music",
+    "date": "2025-01-15",
+    "time_window": "evening",
+    "suggested_time": "18:00",
+    "duration_minutes": 45,
+    "recurrence": null,
+    "requires_confirmation": true,
+    "clarifying_question": null
+  }
+}
+```
+
+---
+
+#### Feature 4.1.2 — Offline Voice Capture
+
+> *Instant voice note — processes when back online.*
+
+**Acceptance Criteria:**
+```
+□ Microphone button accessible from main screen (not buried in menus)
+□ Recording starts within 1 second of tap
+□ Voice is saved locally as audio file (max 60 seconds per note)
+□ If online → immediately transcribed + parsed → confirmation card shown
+□ If offline → saved as "Pending Voice Note" with timestamp
+□ When device reconnects, auto-processes queue and notifies user
+□ Visual indicator shows number of pending voice notes
+□ Works without any cloud API in offline mode (capture only)
+```
+
+---
+
+#### Feature 4.1.3 — Routine Recognition Engine
+
+> *The agent spots patterns and suggests automations.*
+
+**Logic:**
+```
+IF user has manually created tasks with same title
+   on 3+ occasions within same-day-of-week window:
+THEN prompt:
+   "You've scheduled [task] on [day] 3 times.
+    Want to make this a weekly habit?"
+```
+
+**Acceptance Criteria:**
+```
+□ Pattern detection runs on a background task (not blocking UI)
+□ Suggestion appears as a subtle in-app banner, not a popup
+□ User can accept (→ creates recurrence) or dismiss permanently
+□ If dismissed, same pattern won't be suggested for 30 days
+□ Does NOT fire for tasks already marked as recurring
+```
+
+---
+
+#### Feature 4.1.4 — Energy-Level Preference Tags
+
+> *Let the agent learn when you're most/least productive.*
+
+**Implementation (Simplified):**
+```
+Rather than complex "energy modeling," we use a simple preference system:
+
+USER SETS IN ONBOARDING / SETTINGS:
+  ┌──────────────────────────────────┐
+  │  ⚡ When are you most active?   │
+  │  ○ Morning (6 AM – 12 PM)       │
+  │  ○ Afternoon (12 PM – 5 PM)     │
+  │  ○ Evening (5 PM – 9 PM)        │
+  │  ○ Night (9 PM – 12 AM)         │
+  │                                  │
+  │  🧘 When do you prefer calm     │
+  │     activities (reading, etc.)?  │
+  │  ○ Morning / Afternoon / Night  │
+  └──────────────────────────────────┘
+
+AGENT BEHAVIOR:
+  - Active hobbies (workout, coding) → schedules in "high energy" window
+  - Calm hobbies (reading, journaling) → schedules in "calm" window
+  - User can always override by specifying a time in their input
+```
+
+**Acceptance Criteria:**
+```
+□ Energy preference is asked once during onboarding (skippable)
+□ Can be changed in Settings anytime
+□ Agent uses it only when no specific time is mentioned in input
+□ If user explicitly says "at 3pm", agent uses 3pm regardless of preference
+```
+
+---
+
+### 4.2 Module: Scheduling Engine
+
+#### Feature 4.2.1 — Automated Time-Blocking
+
+> *The agent doesn't just pick a date — it finds the best slot.*
+
+**Acceptance Criteria:**
+```
+□ Agent checks existing tasks on the target day before suggesting a time
+□ If a conflict exists, agent offers: "2 PM or 5 PM — which works better?"
+□ Agent respects a configurable "Do Not Schedule" window
+  (e.g., 10 PM – 7 AM by default)
+□ Agent leaves at least 15-min buffer between consecutive scheduled tasks
+□ User can toggle "Smart Scheduling" ON/OFF (OFF = manual time entry)
+```
+
+---
+
+#### Feature 4.2.2 — External Calendar Sync (Read-Only in MVP)
+
+> *Don't schedule painting class during a team meeting.*
+
+**Acceptance Criteria:**
+```
+□ Phase 1: Read-only access to device's default calendar
+□ App detects busy blocks from external calendar
+□ Agent will NOT suggest a time that overlaps with an external event
+□ Sync refreshes every 15 minutes when app is open
+□ Visual indicator on Day View: external events shown in grey (read-only)
+□ User can grant/deny calendar access at any time via Settings
+□ Google Calendar and Apple Calendar supported (minimum)
+```
+
+**Phase 2+ Upgrade Path:**
+```
+□ Write access to push hobby tasks TO external calendar
+□ Two-way sync with conflict resolution logic
+```
+
+---
+
+### 4.3 Module: Nudge & Notification System
+
+#### Feature 4.3.1 — Context-Aware Notification Triggers
+
+> *Remind me when the moment is right, not just when the clock says so.*
+
+**Trigger Types:**
+
+| Trigger | Example | Priority |
+|:---|:---|:---|
+| **Time-based** | "It's 6 PM — time to practice guitar" | Default |
+| **Wi-Fi Network** | "You're home — remember your sketching session?" | High |
+| **Geofence** | "You're near the park — time for your run?" | Medium |
+| **App Idle** | "You've been idle for 20 min — want to squeeze in a quick read?" | Low |
+
+**Acceptance Criteria:**
+```
+□ Time-based notifications are default — always work out of the box
+□ Wi-Fi trigger: user can select specific SSID per task (opt-in only)
+□ Geofence: user sets a location radius (opt-in, requires location permission)
+□ App Idle: configurable idle threshold (default: 20 min, can be disabled)
+□ All context triggers are OPTIONAL and disabled by default
+□ Battery impact analysis: location polling ≤ once every 15 min
+□ Clear UI in Settings showing which triggers are active per task
+```
+
+---
+
+#### Feature 4.3.2 — "Snooze with a Plan" Protocol
+
+> *Dismiss ≠ forgotten. Every dismiss is a reschedule opportunity.*
+
+**Flow:**
+```
+NOTIFICATION APPEARS:
+┌─────────────────────────────────────────┐
+│  🎸 Time for Guitar Practice!          │
+│  Your 45-min session is now.           │
+│                                         │
+│  [Let's Go! ✅]  [Snooze ⏰]  [Skip ⏭️]│
+└─────────────────────────────────────────┘
+
+IF USER TAPS "Snooze ⏰":
+┌─────────────────────────────────────────┐
+│  No worries! Pick a new time:           │
+│                                         │
+│  ⏰ In 30 minutes                       │
+│  ⏰ In 1 hour                           │
+│  ⏰ Tomorrow at 6 PM                    │
+│  ✏️  Pick a custom time                 │
+│                                         │
+│  Or do a quick version:                 │
+│  ⚡ 10-min speed practice right now     │
+│                                         │
+│  [Confirm New Time]                     │
+└─────────────────────────────────────────┘
+
+IF USER TAPS "Skip ⏭️":
+┌─────────────────────────────────────────┐
+│  Marked as skipped for today.          │
+│  Streak maintained (1 skip allowed/week)│
+│                                         │
+│  💡 "Consistency beats perfection."    │
+└─────────────────────────────────────────┘
+```
+
+**Acceptance Criteria:**
+```
+□ Snooze offers exactly 3 preset options + custom time
+□ "Quick version" option always shows (duration = original / 3, rounded to 5 min)
+□ Skip preserves streak if within weekly skip budget (configurable: default 1/week)
+□ If skip budget exceeded, streak resets
+□ All snoozed tasks show a "Snoozed" badge on calendar view
+□ Analytics tracks: snooze rate, skip rate, completion after snooze
+```
+
+---
+
+#### Feature 4.3.3 — Persistent Lock-Screen Notifications (High-Priority Only)
+
+> *Some habits shouldn't be swipeable.*
+
+**Acceptance Criteria:**
+```
+□ User designates specific tasks as "High Priority" during creation
+□ High-priority tasks generate a persistent (non-dismissible) notification
+□ Notification shows: task name, time, and [Done] [Reschedule] [Skip] buttons
+□ Notification auto-dismisses only when user taps an action
+□ Limit: max 3 active persistent notifications at once (to avoid annoyance)
+□ If task time passes + 1 hour without action → notification upgrades to "Overdue"
+```
+
+---
+
+### 4.4 Module: Calendar View & UI
+
+#### Feature 4.4.1 — Month View with Heatmap
+
+> *Inspired by GitHub contribution graphs — see consistency at a glance.*
+
+**Color Encoding:**
+
+```
+  ░░  No tasks scheduled        (default white/grey)
+  🟩  All tasks completed       (green — light to dark by %)
+  🟨  Some tasks pending         (yellow)
+  🟥  Missed / Overdue tasks     (red)
+  🟦  Future scheduled tasks     (light blue)
+```
+
+**Acceptance Criteria:**
+```
+□ Month view shows heatmap colors on each date cell
+□ Color updates in real-time as tasks are completed
+□ Tapping a date expands/collapses a Day View panel (not a full screen switch)
+□ Day View panel shows: task list + completion status
+□ Smooth animation on tap (< 200ms expand)
+□ Heatmap intensity: 0% = base color, 100% = darkest shade
+□ Works for months in the future (shows blue for scheduled) and past (shows completion history)
+```
+
+---
+
+#### Feature 4.4.2 — Day View Detail
+
+```
+┌─────────────────────────────────────────┐
+│  📅 Wednesday, January 15, 2025         │
+│  ─────────────────────────────────────  │
+│  Pending (2)                            │
+│  ┌─────────────────────────────────────┐│
+│  │ ⏳  🎹 Piano Practice               ││
+│  │     6:00 PM · 45 min · 🔥 High      ││
+│  │     [Done] [Start Timer] [Reschedule]││
+│  └─────────────────────────────────────┘│
+│  ┌─────────────────────────────────────┐│
+│  │ ⏳  📚 Read "Atomic Habits"         ││
+│  │     9:30 PM · 30 min · 🟡 Medium    ││
+│  │     [Done] [Start Timer] [Reschedule]││
+│  └─────────────────────────────────────┘│
+│                                          │
+│  Completed (1)                           │
+│  ┌─────────────────────────────────────┐│
+│  │ ✅  🏃 Morning Run                  ││
+│  │     7:00 AM · 30 min · Done at 7:28 ││
+│  │     📷 Photo: sunrise.jpg           ││
+│  └─────────────────────────────────────┘│
+│                                          │
+│  🔮 AI suggests: Open slot 3–4 PM       │
+│  for a 20-min activity today.           │
+│  [+ Add something now]                  │
+└─────────────────────────────────────────┘
+```
+
+**Acceptance Criteria:**
+```
+□ Pending tasks appear at top, sorted by time
+□ Completed tasks appear below, dimmed
+□ Each task row has: icon, title, time, priority badge, action buttons
+□ "Start Timer" opens an in-app stopwatch + plays optional alarm when done
+□ AI suggestion for open slots appears only if gaps > 20 min exist
+□ "Done" action immediately updates heatmap and task status
+□ "Done" optionally prompts for progress artifact (photo/note)
+```
+
+---
+
+### 4.5 Module: Gamification & Retention
+
+#### Feature 4.5.1 — Progress Artifacts
+
+> *Turn your calendar into a visual hobby diary.*
+
+**Acceptance Criteria:**
+```
+□ When user marks task "Done," a bottom sheet appears:
+    - 📷 Add Photo (from camera or gallery)
+    - 📝 Add Note (max 280 characters)
+    - ⏭️ Skip (mark done without artifact)
+□ Artifacts are visible on Day View under the completed task
+□ Optional: Monthly "Artifacts Gallery" view (timeline of photos + notes)
+□ Photos are compressed and stored locally; synced on connection
+□ Note: This is an encouragement feature — never mandatory
+```
+
+---
+
+#### Feature 4.5.2 — Streak Engine
+
+**Streak Rules:**
+```
+STREAK COUNTS when:
+  ✅ All scheduled tasks for a day are marked Done
+
+STREAK BREAKS when:
+  ❌ Any task is left in "Overdue" past midnight (local time)
+
+STREAK PROTECTION:
+  🛡️ User gets 1 "freeze" token per week (used automatically)
+  🛡️ Manual skip (via notification) does NOT break streak
+```
+
+**Acceptance Criteria:**
+```
+□ Current streak and longest streak displayed on Profile / Stats screen
+□ Streak updates at midnight local time via local scheduled task
+□ Freeze tokens reset every Monday at 12:00 AM
+□ If streak ≥ 7 days, show badge on calendar header
+□ Streak data syncs to cloud when online
+```
+
+---
+
+#### Feature 4.5.3 — Home Screen Widget
+
+```
+WIDGET (Medium Size — 4×2):
+┌─────────────────────────────────────┐
+│  🗓️ Today — Jan 15                  │
+│                                      │
+│  ⏳ Guitar Practice    6:00 PM      │
+│  ⏳ Read Atomic Habits 9:30 PM      │
+│  ✅ Morning Run        ✓            │
+│                                      │
+│  🔥 Streak: 12 days                 │
+└─────────────────────────────────────┘
+
+INTERACTION:
+  - Tap task → Opens app to that task's Day View
+  - Tap "✅" on task → Completes it inline (without opening app)
+```
+
+**Acceptance Criteria:**
+```
+□ Widget refreshes every 15 minutes
+□ Shows max 5 tasks (shows "+X more" if overflow)
+□ Inline "Done" action works without launching full app
+□ Widget updates within 30 seconds of task completion
+□ Supports both Android (AppWidget) and iOS (WidgetKit) in Phase 3
+```
+
+---
+
+## 5. Data Model
+
+### Core Entities
+
+```sql
+-- USERS
+CREATE TABLE users (
+    id              UUID PRIMARY KEY,
+    email           VARCHAR(255) UNIQUE NOT NULL,
+    display_name    VARCHAR(100),
+    timezone        VARCHAR(50) NOT NULL DEFAULT 'UTC',
+    energy_window   VARCHAR(20),    -- 'morning','afternoon','evening','night'
+    calm_window     VARCHAR(20),
+    skip_budget     INT DEFAULT 1,   -- skips per week
+    freeze_tokens   INT DEFAULT 1,   -- streak freezes per week
+    created_at      TIMESTAMP DEFAULT NOW(),
+    updated_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- HOBBIES (reusable task templates)
+CREATE TABLE hobbies (
+    id              UUID PRIMARY KEY,
+    user_id         UUID REFERENCES users(id),
+    title           VARCHAR(200) NOT NULL,
+    category        VARCHAR(50),     -- 'Music','Fitness','Study','Creative','Other'
+    icon_emoji      VARCHAR(10),
+    color_hex       VARCHAR(7),      -- '#4CAF50'
+    is_archived     BOOLEAN DEFAULT FALSE,
+    created_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- TASK INSTANCES (the actual scheduled items)
+CREATE TABLE tasks (
+    id              UUID PRIMARY KEY,
+    hobby_id        UUID REFERENCES hobbies(id),
+    user_id         UUID REFERENCES users(id),
+    title           VARCHAR(200) NOT NULL,
+    scheduled_date  DATE NOT NULL,
+    scheduled_time  TIME,            -- NULL = all-day / unscheduled
+    duration_min    INT,
+    priority        VARCHAR(10) DEFAULT 'medium',  -- 'high','medium','low'
+    status          VARCHAR(20) DEFAULT 'pending',  -- 'pending','done','skipped','overdue','snoozed'
+    is_recurring    BOOLEAN DEFAULT FALSE,
+    recurrence_rule JSONB,           -- {"type":"weekly","days":["Mon","Wed"]}
+    completed_at    TIMESTAMP,
+    created_at      TIMESTAMP DEFAULT NOW(),
+    updated_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- PROGRESS ARTIFACTS
+CREATE TABLE artifacts (
+    id              UUID PRIMARY KEY,
+    task_id         UUID REFERENCES tasks(id),
+    user_id         UUID REFERENCES users(id),
+    type            VARCHAR(10),     -- 'photo','note'
+    content_url     TEXT,            -- file path or URL
+    note_text       VARCHAR(280),
+    created_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- VOICE NOTES (offline queue)
+CREATE TABLE voice_notes (
+    id              UUID PRIMARY KEY,
+    user_id         UUID REFERENCES users(id),
+    audio_file_path TEXT NOT NULL,
+    recorded_at     TIMESTAMP NOT NULL,
+    processed       BOOLEAN DEFAULT FALSE,
+    parsed_task_id  UUID REFERENCES tasks(id),  -- NULL until processed
+    created_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- STREAKS
+CREATE TABLE streaks (
+    id              UUID PRIMARY KEY,
+    user_id         UUID REFERENCES users(id) UNIQUE,
+    current_streak  INT DEFAULT 0,
+    longest_streak  INT DEFAULT 0,
+    last_completed  DATE,
+    freeze_tokens_used INT DEFAULT 0,
+    updated_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- NOTIFICATION LOG (for analytics)
+CREATE TABLE notification_log (
+    id              UUID PRIMARY KEY,
+    task_id         UUID REFERENCES tasks(id),
+    user_id         UUID REFERENCES users(id),
+    trigger_type    VARCHAR(20),     -- 'time','wifi','geofence','idle'
+    sent_at         TIMESTAMP DEFAULT NOW(),
+    action_taken    VARCHAR(20),     -- 'done','snoozed','skipped','ignored'
+    snoozed_to      TIMESTAMP
+);
+```
+
+### Entity Relationship (Simplified)
+
+```
+USERS ──────┬────────── HOBBIES (templates)
+            │               │
+            │               ▼
+            │           TASK INSTANCES ──── ARTIFACTS
+            │               │
+            ├─── STREAKS    ├─── VOICE NOTES
+            │
+            └─── NOTIFICATION LOG
+```
+
+---
+
+## 6. Screen Map & Navigation
+
+```
+┌──────────────────────────────────────────────────────────┐
+│                      APP NAVIGATION                      │
+│                                                          │
+│  TAB BAR (Bottom)                                        │
+│  ┌──────┬──────────┬────────────┬──────────┬──────────┐  │
+│  │ 🏠   │  📊      │  🤖        │  🔔      │  ⚙️     │  │
+│  │Home  │ Stats    │ Agent      │ Activity │ Settings │  │
+│  └──┬───┴────┬─────┴─────┬──────┴────┬─────┴────┬─────┘  │
+│     │        │           │           │          │         │
+│     ▼        ▼           ▼           ▼          ▼         │
+│  ┌──────┐┌────────┐┌─────────┐┌──────────┐┌──────────┐   │
+│  │Month ││Weekly  ││Agent    ││Notif     ││Profile   │   │
+│  │View  ││Stats   ││Chat     ││Feed      ││Energy    │   │
+│  │      ││        ││         ││          ││Calendar  │   │
+│  │ ┌──┐ ││Streaks ││Voice    ││Snooze    ││Sync      │   │
+│  │ │Day│ ││        ││Capture  ││History   ││          │   │
+│  │ │View│ │Heatmap ││         ││          ││Widget    │   │
+│  │ └──┘ ││Gallery ││Pending  ││          ││Config    │   │
+│  └──────┘└────────┘└─────────┘└──────────┘└──────────┘   │
+│                                                          │
+│  FLOATING ACTION (FAB): [+ Add Task]                     │
+│  Opens: Quick Add → Text Input / Voice / Manual Form     │
+└──────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 7. Non-Functional Requirements
+
+| Requirement | Specification |
+|:---|:---|
+| **Cold Start Time** | App loads in < 2 seconds on mid-range devices |
+| **Offline Capability** | Full read/write access to cached tasks without network |
+| **Battery Impact** | Background processes (location, Wi-Fi polling) ≤ 3% daily battery drain |
+| **Storage** | App footprint < 100 MB (including cached data) |
+| **Accessibility** | WCAG 2.1 AA compliant; screen reader support for all primary screens |
+| **Localization** | English (MVP), Hindi + 2 more languages in Phase 2 |
+| **Data Privacy** | Voice data processed server-side, not stored after parsing. All data encrypted at rest (AES-256). |
+| **Crash Rate** | < 0.5% crash-free sessions |
+| **API Latency** | AI parse endpoint responds in < 3 seconds (P95) |
+
+---
+
+## 8. Risks & Mitigations
+
+| # | Risk | Severity | Mitigation |
+|:---|:---|:---|:---|
+| R1 | AI agent misparses vague inputs | High | Confirmation card with editable fields; ask ONE clarifying question max |
+| R2 | Context-aware notifications drain battery | High | Wi-Fi triggers ≤ once per 15 min; geofencing ≤ once per 15 min; all optional |
+| R3 | Users ignore notifications entirely | Medium | Persistent notifications for high-priority; "Snooze with a Plan" reduces dismiss-and-forget |
+| R4 | External calendar API changes (Google/Apple) | Medium | Abstracted calendar service layer; use standard platform APIs (CalendarContract, EventKit) |
+| R5 | Voice capture quality varies by device | Medium | Server-side transcription (Whisper/Gemini); fallback to text input |
+| R6 | Streak mechanics cause anxiety/guilt | Low | Generous freeze tokens; skip-without-break; supportive messaging ("It's okay!") |
+
+---
+
+## 9. Development Phases (Revised)
+
+### Phase 1 — MVP (Target: 6–8 weeks)
+
+**Goal:** Validate the core loop: *Quick capture → Calendar → Notification → Complete*
+
+| Deliverable | Details |
+|:---|:---|
+| Calendar month + day view | Heatmap, tap-to-expand day panel |
+| Text-based AI agent | Parses natural language → confirmation card → save to calendar |
+| Manual task CRUD | Create, edit, delete, complete tasks without AI |
+| Local notifications | Time-based reminders for scheduled tasks |
+| Basic recurrence | Daily, weekly, bi-weekly, monthly |
+| Streak counter | Current + longest streak |
+| Local offline storage | Full offline read/write |
+
+### Phase 2 — Smart Scheduling (Target: 6–8 weeks after Phase 1)
+
+| Deliverable | Details |
+|:---|:---|
+| External calendar sync (read-only) | Google + Apple Calendar |
+| Automated time-blocking | Agent finds optimal slots avoiding conflicts |
+| Snooze with a Plan | Preset reschedule options + quick version |
+| Routine recognition | Pattern detection + suggestion banners |
+| Energy-level preferences | Onboarding flow + agent respects it |
+| Priority levels | High / Medium / Low with visual badges |
+
+### Phase 3 — Advanced Nudges & Engagement (Target: 6–8 weeks after Phase 2)
+
+| Deliverable | Details |
+|:---|:---|
+| Offline voice capture | Record + queue + auto-process on reconnect |
+| Context-aware triggers | Wi-Fi network, geofence |
+| Progress artifacts | Photo + note on task completion |
+| Home screen widget | Interactive Android/iOS widget |
+| Monthly stats & heatmap gallery | Visual review of progress |
+| Persistent lock-screen notifications | High-priority task blocking |
+
+### Phase 4 — Scale & Polish (Ongoing)
+
+| Deliverable | Details |
+|:---|:---|
+| IoT webhooks | Smart home integrations (IFTTT, Home Assistant) |
+| Two-way calendar sync | Write access to external calendars |
+| Gamification expansion | Badges, XP system, social sharing |
+| Localization | Hindi, Spanish, Mandarin |
+| Performance optimization | Reduce cold start, optimize DB queries |
+
+---
+
+## 10. Open Questions for Engineering
+
+> These need resolution **before Sprint 1**:
+
+```
+☐ Q1: Which AI model will serve the NLP agent?
+        → Options: Google Gemini API, OpenAI GPT-4o, on-device (LiteRT / CoreML)
+        → Decision depends on: cost, latency, offline requirements, privacy preference
+
+☐ Q2: Flutter vs. React Native vs. Native (Kotlin)?
+        → Decision affects: development speed, performance, widget support, talent availability
+
+☐ Q3: Backend architecture — Supabase vs. Firebase vs. custom (Node/Python)?
+        → Decision affects: vendor lock-in, real-time capabilities, AI integration ease
+
+☐ Q4: Should voice transcription happen on-device or server-side?
+        → On-device: better privacy, works offline, but lower accuracy
+        → Server: better accuracy, but requires internet + costs money
+
+☐ Q5: What is the monetization model?
+        → Free with ads? Freemium? Subscription?
+        → Affects feature gating decisions in Phase 2+
+
+☐ Q6: Do we need a web version, or mobile-only for V1?
+        → Affects architecture decisions (shared codebase vs. native)
+
+☐ Q7: Target minimum device specs?
+        → Android API level? iOS version? RAM? Storage?
+        → Affects offline storage choice and performance budgets
+```
+
+---
+
+## Appendix A: Notification UX Copy Guide
+
+| Scenario | Notification Text | Tone |
+|:---|:---|:---|
+| Scheduled task upcoming | "🎸 Guitar Practice in 30 min — get ready!" | Friendly, anticipatory |
+| Task time reached | "⏰ It's 6 PM — time for Guitar Practice!" | Direct, energizing |
+| Wi-Fi trigger | "🏠 You're home — remember your sketching session?" | Gentle, contextual |
+| Overdue (1 hour) | "⚠️ Guitar Practice was at 6 PM. Jump in now?" | Urgent but not guilt-inducing |
+| Overdue (end of day) | "😢 Guitar Practice didn't happen today. Want to reschedule?" | Empathetic |
+| Streak milestone | "🔥 7-day streak! You're building something great." | Celebratory |
+| Streak at risk | "⚠️ Your 12-day streak needs one more task. You've got this!" | Motivating |
+| Routine suggestion | "📋 You've done Yoga on Monday 3 times. Make it weekly?" | Observational |
+
+---
+
+## Appendix B: Confirmation Card Wireframe (Text)
+
+```
+┌─────────────────────────────────────────────┐
+│  🤖 I found this — does it look right?     │
+│  ─────────────────────────────────────────  │
+│                                              │
+│  📌 Task:  [Practice Guitar          ]      │
+│  📅 Date:  [Wed, Jan 15       ] [Edit]      │
+│  🕐 Time:  [6:00 PM           ] [Edit]      │
+│  ⏱️  Duration: [45 min       ] [Edit]      │
+│  🔁 Repeat:  [None            ] [Edit]      │
+│  ⚡ Priority: [Medium ▼      ] [Edit]      │
+│  🏷️ Category: [Music ▼       ] [Edit]      │
+│                                              │
+│  [ ✅ Save to Calendar ]  [ ✏️ Edit All ]   │
+│  [ 🗑️ Discard ]                             │
+│                                              │
+└─────────────────────────────────────────────┘
+```
+
+---
+
+This document is now **engineering-ready**. The team can pick it up, resolve the Open Questions in Section 10, break Phase 1 into sprints, and start building.

@@ -1,0 +1,14 @@
+{
+  "name": "habit-tracker-workspace",
+  "private": true,
+  "scripts": {
+    "dev:web": "npm --prefix web-client run dev",
+    "dev:api": "npm --prefix api-server run dev",
+    "build:web": "npm --prefix web-client run build",
+    "test:smoke": "npm --prefix api-server run test:smoke"
+  },
+  "dependencies": {
+    "lucide-react": "^1.7.0",
+    "react-router-dom": "^7.13.2"
+  }
+}
